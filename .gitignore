@@ -4,8 +4,10 @@
 /app
 /tmp
 /out-tsc
+
 # dependencies
 node_modules
+
 
 # IDE - VSCode
 .vscode/*
@@ -13,8 +15,21 @@ node_modules
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+!.vscode/*.code-snippets
+
+# Local History for Visual Studio Code
+.history/
+
+# Built Visual Studio Code Extensions
+*.vsix
+
+### VisualStudioCode Patch ###
+# Ignore all local history of files
+.history
+.ionide
 
 # misc
+.gitignore
 /.sass-cache
 /connect.lock
 /coverage
@@ -23,10 +38,12 @@ npm-debug.log
 yarn-error.log
 testem.log
 /typings
-/views
+tsconfig.tsbuildinfo
+
 # mocks, ideas and generic garbage
 *.orig
 sandbox*.*
+
 # System Files
 .DS_Store
 Thumbs.db

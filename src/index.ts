@@ -1,10 +1,9 @@
 import compression from 'compression';
 import cors from 'cors';
-// import cronParser from 'cronstrue';
 import express from 'express';
 import { readFileSync } from 'fs';
 import http from 'http';
-// import cron from 'node-cron';
+
 import path from 'path';
 import {
   debounceTime,
@@ -15,17 +14,21 @@ import {
   timeout,
 } from 'rxjs';
 import { Server } from 'socket.io';
+
+//MTS
+import expressListEndpoints from "express-list-endpoints";
+
 import { CONFIG } from './config.js';
 import getNetworkInfo from './data/network.js';
 import { getDynamicServerInfo } from './dynamic-info.js';
-//import { environment } from './environments/environment';
+
 import {
   setupHostSpecific,
   setupNetworking,
-  setupOsVersion,
   tearDownHostSpecific,
 } from './setup.js';
 import {
+  getCachedServerInfo,
   getEndPoints,
   getStaticServerInfo,
   getStaticServerInfoObs,
@@ -50,24 +53,10 @@ if (!CONFIG.disable_integrations) {
 
 app.use(compression());
 
-// if (environment.production) {
-//   // Serve static files from the React app
-//   app.use(
-//     express.static(path.join(__dirname, '../view'), {
-//       maxAge: '1y',
-//       setHeaders: (res, path) => {
-//         if (express.static.mime.lookup(path) === 'text/html') {
-//           res.setHeader('Cache-Control', 'public, max-age=0');
-//         }
-//       },
-//     })
-//   );
-// }
-
 // Allow integrations
 if (!CONFIG.disable_integrations) {
   const getVersionFile = () => {
-    const versionFile: string = path.join(import.meta.dirname, '../../version.json')
+    const versionFile: string = path.join(import.meta.dirname, '../version.json')
     try {
       return JSON.parse(
         readFileSync(versionFile, 'utf-8')
@@ -81,6 +70,8 @@ if (!CONFIG.disable_integrations) {
   };
 
   const versionFile = getVersionFile();
+
+  
   app.get('/config', (_, res) => {
     res.send({
       config: {
@@ -91,13 +82,29 @@ if (!CONFIG.disable_integrations) {
       buildhash: versionFile.buildhash,
     });
   });
-  // MTS
-  app.get('/endpoints', (_,res) => {
-    res.send({...getEndPoints(), config: undefined})
-  })
   app.get('/info', (_, res) => {
     res.send({ ...getStaticServerInfo(), config: undefined });
   });
+  // partial serverStatic Info, for ease of use
+  app.get('/cpu', (_, res) => {
+    res.send({ ...getCachedServerInfo('cpu'), config: undefined });
+  });
+  app.get('/gpu', (_, res) => {
+    res.send({ ...getCachedServerInfo('gpu'), config: undefined });
+  });
+  app.get('/network', (_, res) => {
+    res.send({ ...getCachedServerInfo('network'), config: undefined });
+  });
+  app.get('/os', (_, res) => {
+    res.send({ ...getCachedServerInfo('os'), config: undefined });
+  });
+  app.get('/ram', (_, res) => {
+    res.send({ ...getCachedServerInfo('ram'), config: undefined });
+  });
+  app.get('/storage', (_, res) => {
+    res.send({ ...getCachedServerInfo('storage'), config: undefined });
+  });
+
 }
 
 // Launch the server
@@ -106,7 +113,6 @@ server.listen(CONFIG.port, async () => {
 
   await setupHostSpecific();
   await setupNetworking();
-  await setupOsVersion();
   await loadStaticServerInfo();
   const obs = getDynamicServerInfo();
 
@@ -117,7 +123,7 @@ server.listen(CONFIG.port, async () => {
     ): Promise<T | undefined> => {
       try {
         return await lastValueFrom(
-          subj.pipe(debounceTime(0), timeout(20), take(1))
+          subj.pipe(debounceTime(0), timeout({ first: 20000 }), take(1))
         );
       } catch (e) {
         return undefined;
@@ -140,6 +146,13 @@ server.listen(CONFIG.port, async () => {
       res.send(await getCurrentValue(obs.gpu));
     });
   }
+  // add a 404 for non-existant-routes
+  app.get('*', function(req, res){
+    res.status(404).send({ "message": "Not Found"});
+  })
+
+  // MTS
+  console.log(expressListEndpoints(app))
 
   // Send current system status
   io.on('connection', socket => {
@@ -188,25 +201,6 @@ server.listen(CONFIG.port, async () => {
 
   if (CONFIG.widget_list.includes('network')) {
     try {
-
-      // TODO: integrate Universal Speedest
-      //
-      // console.log('Running speed-test (this may take a few minutes)...');
-
-      // if (CONFIG.speed_test_interval_cron) {
-      //   if (cron.validate(CONFIG.speed_test_interval_cron)) {
-      //     console.log(
-      //       `Speed-test interval cron expression: ${
-      //         CONFIG.speed_test_interval_cron
-      //       } (${cronParser.toString(CONFIG.speed_test_interval_cron)})`
-      //     );
-      //   } else {
-      //     console.warn(
-      //       `Invalid cron expression: ${CONFIG.speed_test_interval_cron}`
-      //     );
-      //   }
-      // }
-
       await loadInfo('network', () => getNetworkInfo.speedTest(true), true);
     } catch (e) {
       console.warn(e);

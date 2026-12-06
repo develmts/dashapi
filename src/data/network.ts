@@ -30,7 +30,10 @@ export default {
         `cat ${NET_INTERFACE_PATH}/statistics/rx_bytes;` +
           `cat ${NET_INTERFACE_PATH}/statistics/tx_bytes;`
       );
-      const [rx, tx] = stdout.split('\n').map(Number);
+      const [rx, tx] = stdout.trim().split(/\s+/).map(Number);
+      if (!Number.isFinite(rx) || !Number.isFinite(tx)) {
+        throw new Error('Could not read network counters');
+      }
       const thisTs = performance.now();
       const dividend = (thisTs - lastTs) / 1000;
 
@@ -51,11 +54,12 @@ export default {
 
       return result;
     } else {
-      const networkStats = (await si.networkStats())[0];
+      const networkStats = (await si.networkStats(CONFIG.use_network_interface))[0];
+      if (!networkStats) throw new Error('Could not get network stats');
 
       return {
-        up: networkStats.tx_sec,
-        down: networkStats.rx_sec,
+        up: networkStats.tx_sec ?? 0,
+        down: networkStats.rx_sec ?? 0,
       };
     }
   },
@@ -96,13 +100,14 @@ export default {
       return net;
     } else {
       const networkInfo = await si.networkInterfaces();
-      //@ts-ignore
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const defaultNet = networkInfo.find(net => net.default)!;
+      const defaultNet = CONFIG.use_network_interface
+        ? networkInfo.find(net => net.iface === CONFIG.use_network_interface || net.ifaceName === CONFIG.use_network_interface)
+        : networkInfo.find(net => net.default);
+      if (!defaultNet) return {};
 
       return {
-        type: capFirst(defaultNet.type),
-        interfaceSpeed: defaultNet.speed,
+        type: defaultNet.type ? capFirst(defaultNet.type) : undefined,
+        interfaceSpeed: defaultNet.speed ?? undefined,
       };
     }
   },
@@ -128,9 +133,9 @@ export default {
         );
 
       result = {
-        speedDown: json.speedDown * (unit === 'bit' ? 8 : 1),
-        speedUp: json.speedUp * (unit === 'bit' ? 8 : 1),
-        publicIp: CONFIG.network_label_list.includes('public_ip')
+        speedDown: json.speedDown * (unit === 'bit' ? 1 : 8),
+        speedUp: json.speedUp * (unit === 'bit' ? 1 : 8),
+        publicIp: CONFIG.include_public_ip
           ? json.publicIp
           : undefined,
       };
@@ -152,7 +157,7 @@ export default {
     //   result = {
     //     speedDown: json.download.bandwidth * 8,
     //     speedUp: json.upload.bandwidth * 8,
-    //     publicIp: CONFIG.network_label_list.includes('public_ip')
+    //     publicIp: CONFIG.include_public_ip
     //       ? json.interface.externalIp
     //       : undefined,
     //   };
@@ -164,7 +169,7 @@ export default {
     //   result = {
     //     speedDown: json.download,
     //     speedUp: json.upload,
-    //     publicIp: CONFIG.network_label_list.includes('public_ip')
+    //     publicIp: CONFIG.include_public_ip
     //       ? json.client.ip
     //       : undefined,
     //   };

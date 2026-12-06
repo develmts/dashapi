@@ -19,7 +19,9 @@ export default {
     let mainTemp = 0;
     if (CONFIG.enable_cpu_temps) {
       const cpuTemp = await si.cpuTemperature();
-      const threadsPerCore = (cpu.threads - cpu.ecores) / cpu.pcores;
+      const threadsPerCore = cpu.pcores > 0
+        ? Math.max(1, Math.floor((cpu.threads - cpu.ecores) / cpu.pcores))
+        : 1;
       temps = cpuTemp.cores.flatMap((temp, i) =>
         i < cpu.pcores ? Array(threadsPerCore).fill(temp) : temp
       );
@@ -39,8 +41,8 @@ export default {
       brand: cpuInfo.manufacturer,
       model: normalizeCpuModel(cpuInfo.brand),
       cores: cpuInfo.physicalCores,
-      ecores: cpuInfo.efficiencyCores,
-      pcores: cpuInfo.performanceCores,
+      ecores: cpuInfo.efficiencyCores ?? 0,
+      pcores: cpuInfo.performanceCores ?? 0,
       threads: cpuInfo.cores,
       frequency: cpuInfo.speedMax,
     };

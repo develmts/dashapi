@@ -26,10 +26,7 @@ const getDefaultIface = async (): Promise<string | undefined> => {
     let ifaceStr: string;
     if (PLATFORM_IS_WINDOWS){
       const networkInfo = await si.networkInterfaces();
-      //@ts-ignore
-      const defaultNet = networkInfo.find(net => net.default);
-      ifaceStr =  defaultNet.ifaceName 
-      return ifaceStr
+      return networkInfo.find(net => net.default)?.ifaceName;
     }else if (CONFIG.running_in_docker) {
       const { stdout } = await exec(
         `nsenter --net=${NS_NET} route | grep default | awk '{print $8}'`
@@ -95,33 +92,16 @@ export const setupNetworking = async () => {
   }
 };
 
-const LOCAL_OS_PATH = '/etc/os-release';
-const MNT_OS_PATH = '/mnt/host/etc/os-release';
-
-export const setupOsVersion = async () => {
-  try {
-    if (CONFIG.running_in_docker && fs.existsSync(MNT_OS_PATH)) {
-      await exec(`ln -sf ${MNT_OS_PATH} ${LOCAL_OS_PATH}`);
-
-      // console.log(`Using host os version from "${MNT_OS_PATH}"`);
-    } else {
-      // console.log(`Using host os version from "${LOCAL_OS_PATH}"`);
-    }
-  } catch (e) {
-    console.warn(e);
-  }
-};
-
 export const setupHostSpecific = async () => {
   if (PLATFORM_IS_WINDOWS) {
     //console.log('Acquiring Windows Persistent Powershell');
-    si.powerShellStart();
+    //si.powerShellStart();
   }
 };
 
 export const tearDownHostSpecific = () => {
   if (PLATFORM_IS_WINDOWS) {
     // console.log('Releasing Windows Persistent Powershell');
-    si.powerShellRelease();
+    //si.powerShellRelease();
   }
 };

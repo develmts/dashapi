@@ -101,65 +101,29 @@ export type Config = {
   fs_virtual_mounts: string[];
   disable_integrations: boolean;
 
-  show_dash_version?: 'icon_hover' | 'bottom_right';
-  show_host: boolean;
-  custom_host?: string;
-  page_title: string;
-  use_imperial: boolean;
-  network_speed_as_bytes: boolean;
-  always_show_percentages: boolean;
+  disable_background_stats_collection: boolean;
+  gpu_brand_filter: string[];
+  gpu_model_filter: string[];
   enable_cpu_temps: boolean;
   cpu_temps_mode: 'max' | 'avg';
 
-  // Widgets, Labels
+  // Data collectors and sampling
   widget_list: ('os' | 'cpu' | 'storage' | 'ram' | 'network' | 'gpu')[];
-  os_label_list: ('os' | 'arch' | 'up_since' | 'dash_version')[];
-  cpu_label_list: ('brand' | 'model' | 'cores' | 'threads' | 'frequency')[];
-  storage_label_list: ('brand' | 'size' | 'type' | 'raid')[];
-  ram_label_list: ('brand' | 'size' | 'type' | 'frequency')[];
-  network_label_list: (
-    | 'type'
-    | 'speed_up'
-    | 'speed_down'
-    | 'interface_speed'
-    | 'public_ip'
-  )[];
-  gpu_label_list: ('brand' | 'model' | 'memory')[];
+  include_public_ip: boolean;
 
-  // OS Widget
-  os_widget_grow: number;
-  os_widget_min_width: number;
-
-  // CPU Widget
-  cpu_widget_grow: number;
-  cpu_widget_min_width: number;
   cpu_shown_datapoints: number;
   cpu_poll_interval: number;
-  cpu_cores_toggle_mode: 'toggle' | 'multi-core' | 'average';
 
-  // Storage Widget
-  storage_widget_items_per_page: number;
-  storage_widget_grow: number;
-  storage_widget_min_width: number;
   storage_poll_interval: number;
 
-  // RAM Widget
-  ram_widget_grow: number;
-  ram_widget_min_width: number;
   ram_shown_datapoints: number;
   ram_poll_interval: number;
 
-  // Network Widget
   speed_test_interval: number;
   speed_test_interval_cron?: string;
-  network_widget_grow: number;
-  network_widget_min_width: number;
   network_shown_datapoints: number;
   network_poll_interval: number;
 
-  // GPU Widget
-  gpu_widget_grow: number;
-  gpu_widget_min_width: number;
   gpu_shown_datapoints: number;
   gpu_poll_interval: number;
 
@@ -192,8 +156,4 @@ export type Config = {
 
 export type ServerInfo = HardwareInfo & {
   config: Config;
-};
-
-export type Transient<T extends object> = {
-  [K in keyof T & string as `$${K}`]: T[K];
 };

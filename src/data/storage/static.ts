@@ -80,9 +80,8 @@ const getRaidInfo = (blocks: Block[], diskBlock: Block, hostWin32: boolean) => {
     { current: [] as Block[], other: [] as Block[] }
   );
 
-  if (raidBlocks.current.length === 0) return;
-
   const firstRaidBlock = raidBlocks.current[0];
+  if (!firstRaidBlock) return;
   const splitLabel = firstRaidBlock.label.split(':')[0];
   const label = firstRaidBlock.label.includes(':')
     ? raidBlocks.other.some(({ label }) => label.startsWith(`${splitLabel}:`))
@@ -92,8 +91,8 @@ const getRaidInfo = (blocks: Block[], diskBlock: Block, hostWin32: boolean) => {
 
   return {
     label,
-    type: raidBlocks.current[0].type === 'raid0' ? RaidType.ZERO : RaidType.ONE,
-    name: raidBlocks.current[0].name,
+    type: firstRaidBlock.type === 'raid0' ? RaidType.ZERO : RaidType.ONE,
+    name: firstRaidBlock.name,
     size: sumUp(raidBlocks.current, 'size'),
   };
 };
@@ -116,7 +115,7 @@ export const mapToStorageLayout = (
     const raidInfo = getRaidInfo(blocks, diskBlock, hostWin32);
 
     const disk: StorageInfo[number]['disks'][number] = {
-      device: hostWin32 ? diskBlock.device : device,
+      device: hostWin32 ? (diskBlock.device ?? '') : device,
       brand: nativeDisk.vendor,
       type: getDiskType(nativeDisk.type, nativeDisk.interfaceType),
     };

@@ -1,6 +1,5 @@
-//import cron from 'node-cron';
-import { interval, mergeMap, Observable, ReplaySubject, Subject } from 'rxjs';
-import { inspect } from 'util';
+import cron from 'node-cron';
+import { catchError, defer, EMPTY, exhaustMap, map, Observable, ReplaySubject, share, timer } from 'rxjs';
 import { CONFIG } from './config.js';
 import getCpuInfo from './data/cpu.js';
 import getGpuInfo from './data/gpu.js';
@@ -9,108 +8,65 @@ import getRamInfo from './data/ram.js';
 import getStorageInfo from './data/storage/index.js';
 import { loadInfo } from './static-info.js';
 
-const createBufferedInterval = <R>(
+const sample = <T>(name: string, factory: () => Promise<T>) =>
+  defer(factory).pipe(catchError(error => {
+    console.warn(`Could not collect ${name}:`, error);
+    return EMPTY;
+  }));
+
+const createBufferedInterval = <T>(
   name: string,
   enabled: boolean,
   bufferSize: number,
   intervalMs: number,
-  factory: () => Promise<R>
-): Observable<R> => {
-  const buffer = new ReplaySubject<R>(bufferSize);
+  factory: () => Promise<T>,
+): Observable<T> => {
+  if (!enabled) return EMPTY;
 
-  if (enabled) {
-    // Instantly load first value
-    factory()
-      .then(value => {
-        // console.log(
-        //   `First measurement [${name}]:`,
-        //   inspect(value, {
-        //     showHidden: false,
-        //     depth: null,
-        //     colors: true,
-        //   })
-        // );
+  const values = timer(0, intervalMs).pipe(
+    exhaustMap(() => sample(name, factory)),
+    share({ connector: () => new ReplaySubject<T>(bufferSize) }),
+  );
+  if (!CONFIG.disable_background_stats_collection) values.subscribe();
+  return values;
+};
 
-        buffer.next(value);
-      })
-      .catch(err => buffer.error(err));
-
-    // Load values every intervalMs
-    interval(intervalMs).pipe(mergeMap(factory)).subscribe(buffer);
-
-    return buffer.asObservable();
+const getSpeedTestSchedule = (): Observable<void> => {
+  const expression = CONFIG.speed_test_interval_cron;
+  if (expression && cron.validate(expression)) {
+    return new Observable<void>(subscriber => {
+      const job = cron.schedule(expression, () => subscriber.next());
+      return () => { void job.destroy(); };
+    });
   }
-
-  return new Observable();
+  if (expression) console.warn('Invalid speed test cron expression, using the configured interval');
+  const intervalMs = CONFIG.speed_test_interval * 60 * 1000;
+  return timer(intervalMs, intervalMs).pipe(map(() => undefined));
 };
 
 export const getDynamicServerInfo = () => {
-  const cpuObs = createBufferedInterval(
-    'CPU',
-    CONFIG.widget_list.includes('cpu'),
-    CONFIG.cpu_shown_datapoints,
-    CONFIG.cpu_poll_interval,
-    getCpuInfo.dynamic
-  );
+  const enabled = (name: typeof CONFIG.widget_list[number]) => CONFIG.widget_list.includes(name);
 
-  const ramObs = createBufferedInterval(
-    'RAM',
-    CONFIG.widget_list.includes('ram'),
-    CONFIG.ram_shown_datapoints,
-    CONFIG.ram_poll_interval,
-    getRamInfo.dynamic
-  );
-
-  const storageObs = createBufferedInterval(
-    'Storage',
-    CONFIG.widget_list.includes('storage'),
-    1,
-    CONFIG.storage_poll_interval,
-    getStorageInfo.dynamic
-  );
-
-  const networkObs = createBufferedInterval(
-    'Network',
-    CONFIG.widget_list.includes('network'),
-    CONFIG.network_shown_datapoints,
-    CONFIG.network_poll_interval,
-    getNetworkInfo.dynamic
-  );
-
-  const gpuObs = createBufferedInterval(
-    'GPU',
-    CONFIG.widget_list.includes('gpu'),
-    CONFIG.gpu_shown_datapoints,
-    CONFIG.gpu_poll_interval,
-    getGpuInfo.dynamic
-  );
-
-  let speedTestObs = new Observable();
-
-  if (CONFIG.widget_list.includes('network')) {
-    // if (CONFIG.speed_test_interval_cron) {
-    //   const subject = new Subject();
-
-    //   cron.schedule(CONFIG.speed_test_interval_cron, async () => {
-    //     subject.next(await loadInfo('network', getNetworkInfo.speedTest, true));
-    //   });
-
-    //   speedTestObs = subject.asObservable();
-    // } else {
-      speedTestObs = interval(CONFIG.speed_test_interval * 60 * 1000).pipe(
-        mergeMap(
-          async () => await loadInfo('network', getNetworkInfo.speedTest, true)
-        )
-      );
-    //}
-  }
+  const speedTest: Observable<void> = enabled('network') ? getSpeedTestSchedule().pipe(
+    exhaustMap(() => sample('speed test', () => loadInfo('network', getNetworkInfo.speedTest, true))),
+  ) : EMPTY;
 
   return {
-    cpu: cpuObs,
-    ram: ramObs,
-    storage: storageObs,
-    network: networkObs,
-    gpu: gpuObs,
-    speedTest: speedTestObs,
+    cpu: createBufferedInterval(
+      'CPU', enabled('cpu'), CONFIG.cpu_shown_datapoints, CONFIG.cpu_poll_interval, getCpuInfo.dynamic,
+    ),
+    ram: createBufferedInterval(
+      'RAM', enabled('ram'), CONFIG.ram_shown_datapoints, CONFIG.ram_poll_interval, getRamInfo.dynamic,
+    ),
+    storage: createBufferedInterval(
+      'storage', enabled('storage'), 1, CONFIG.storage_poll_interval, getStorageInfo.dynamic,
+    ),
+    network: createBufferedInterval(
+      'network', enabled('network'), CONFIG.network_shown_datapoints, CONFIG.network_poll_interval, getNetworkInfo.dynamic,
+    ),
+    gpu: createBufferedInterval(
+      'GPU', enabled('gpu'), CONFIG.gpu_shown_datapoints, CONFIG.gpu_poll_interval, getGpuInfo.dynamic,
+    ),
+    speedTest,
   };
 };

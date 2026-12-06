@@ -10,7 +10,6 @@ import getOsInfo from './data/os.js';
 import getRamInfo from './data/ram.js';
 import getStorageInfo from './data/storage/index.js';
 import { get } from 'http';
-import { hUptime } from './utils.js';
 
 const STATIC_INFO = new BehaviorSubject<HardwareInfo>({
   os: {
@@ -124,3 +123,6 @@ export const getStaticServerInfoObs = (): Observable<ServerInfo> => {
   );
 };
 
+
+export const getCachedServerInfo = <T extends keyof HardwareInfo>(info: T): HardwareInfo[T] =>
+  getStaticServerInfo()[info];

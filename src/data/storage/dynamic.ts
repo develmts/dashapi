@@ -98,7 +98,7 @@ export class DynamicStorageMapper {
   public getMappedLayout() {
     return this.layout.map(({ size, disks, virtual, raidLabel, raidName }) => {
       if (virtual) {
-        const size = this.sizes.find(s => s.fs === disks[0].device);
+        const size = this.sizes.find(s => s.fs === disks[0]?.device);
         return size?.used ?? 0;
       }
 
