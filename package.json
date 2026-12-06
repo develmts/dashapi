@@ -1,0 +1,42 @@
+{
+    "name": "dashapi",
+    "version": "0.0.2",
+    "description": "dashapi. - a modern server monitor api",
+    "license": "MIT",
+    "private": true,
+    "main": "index.js",
+    "type": "module",
+    "repository": "",
+    "homepage": "",
+    "author": "",
+    "keywords": [
+        "monitoring",
+        "dashboard",
+        "server"
+    ],
+    "scripts": {
+        "start": "node app/src/index.js",
+        "test": "echo 'no test defined'"
+    },
+    "dependencies": {
+        "compression": "^1.7.5",
+        "cors": "^2.8.5",
+        "express": "^4.17.21",
+        "qs": "^6.14.0",
+        "rxjs": "^7.8.1",
+        "socket.io": "^4.8.1",
+        "socket.io-client": "^4.8.1",
+        "systeminformation": "^5.25.11",
+        "universal-speedtest": "^3.0.0",
+        "util": "^0.12.5"
+    },
+    "devdependncies": {
+        "@types/chai": "4.3.11",
+        "@types/compression": "1.7.5",
+        "@types/cors": "2.8.17",
+        "@types/express": "4.17.21",
+        "@types/jest": "29.5.11",
+        "@types/node": "20.11.5",
+        "@types/qs": "6.9.11"
+    }
+}
